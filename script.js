@@ -32,7 +32,6 @@ const mainContentDiv = document.getElementById('main-content');
 
 // ---------- Helper Functions ----------
 function addRecentActivity(message) {
-    // To be implemented per role; we can store in a global log
     console.log(`[Activity] ${new Date().toLocaleTimeString()} - ${message}`);
 }
 
@@ -93,7 +92,6 @@ function renderSidebar() {
             ];
             break;
     }
-    // Add logout at the end
     menuItems.push({ id: 'logout', icon: 'sign-out-alt', label: 'Logout' });
     
     let html = `<h2><i class="fas fa-robot"></i> ManoDP</h2><ul>`;
@@ -103,7 +101,6 @@ function renderSidebar() {
     html += `</ul>`;
     sidebarDiv.innerHTML = html;
     
-    // Attach event listeners
     document.querySelectorAll('.sidebar ul li').forEach(li => {
         li.addEventListener('click', () => {
             const tabId = li.getAttribute('data-tab');
@@ -117,52 +114,28 @@ function renderSidebar() {
 }
 
 function loadTab(tabId) {
-    // Remove active class from all sidebar items
     document.querySelectorAll('.sidebar ul li').forEach(li => li.classList.remove('active'));
     document.querySelector(`.sidebar ul li[data-tab="${tabId}"]`).classList.add('active');
     
     switch(currentUser.role) {
-        case 'patient':
-            loadPatientTab(tabId);
-            break;
-        case 'doctor':
-            loadDoctorTab(tabId);
-            break;
-        case 'pharmacist':
-            loadPharmacistTab(tabId);
-            break;
-        case 'admin':
-            loadAdminTab(tabId);
-            break;
+        case 'patient': loadPatientTab(tabId); break;
+        case 'doctor': loadDoctorTab(tabId); break;
+        case 'pharmacist': loadPharmacistTab(tabId); break;
+        case 'admin': loadAdminTab(tabId); break;
     }
 }
 
 // ---------- Patient Views ----------
 function loadPatientTab(tabId) {
     switch(tabId) {
-        case 'dashboard':
-            renderPatientDashboard();
-            break;
-        case 'scanner':
-            renderMedicineScanner();
-            break;
-        case 'prescriptions':
-            renderPatientPrescriptions();
-            break;
-        case 'interactions':
-            renderDrugInteractions();
-            break;
-        case 'pharmacy':
-            renderPharmacyLocator();
-            break;
-        case 'pillbox':
-            renderPillbox();
-            break;
-        case 'health':
-            renderHealthRecords();
-            break;
-        default:
-            mainContentDiv.innerHTML = '<p>Content not found.</p>';
+        case 'dashboard': renderPatientDashboard(); break;
+        case 'scanner': renderMedicineScanner(); break;
+        case 'prescriptions': renderPatientPrescriptions(); break;
+        case 'interactions': renderDrugInteractions(); break;
+        case 'pharmacy': renderPharmacyLocator(); break;
+        case 'pillbox': renderPillbox(); break;
+        case 'health': renderHealthRecords(); break;
+        default: mainContentDiv.innerHTML = '<p>Content not found.</p>';
     }
 }
 
@@ -211,7 +184,6 @@ function renderPatientDashboard() {
         renderPatientDashboard();
         addRecentActivity(`Pillbox ${pillboxConnected ? 'connected' : 'disconnected'}`);
     });
-    // recent activities placeholder
     const recentList = document.getElementById('recent-list');
     recentList.innerHTML = '<li>Logged in</li>';
 }
@@ -285,7 +257,6 @@ function renderDrugInteractions() {
             resultDiv.innerHTML = '<p>Select at least two medicines.</p>';
             return;
         }
-        // Mock interaction
         const hasInteraction = selected.includes('Amoxicillin 250mg') && selected.includes('Paracetamol 500mg');
         resultDiv.innerHTML = hasInteraction ? '<p><strong>Warning:</strong> Potential interaction detected. Consult your doctor.</p>' : '<p>No known interactions.</p>';
         addRecentActivity('Checked drug interactions');
@@ -298,7 +269,6 @@ function renderPharmacyLocator() {
         <div id="map" style="height: 400px; width: 100%; margin-bottom: 20px;"></div>
         <div id="places-list" class="list-container"></div>
     `;
-    // Reinitialize map if Google Maps loaded
     if (typeof google !== 'undefined' && window.initMap) {
         initMap();
     } else {
@@ -431,20 +401,11 @@ function renderHealthRecords() {
 // ---------- Doctor Views ----------
 function loadDoctorTab(tabId) {
     switch(tabId) {
-        case 'dashboard':
-            renderDoctorDashboard();
-            break;
-        case 'patients':
-            renderPatientsList();
-            break;
-        case 'prescribe':
-            renderPrescribeForm();
-            break;
-        case 'appointments':
-            renderAppointments();
-            break;
-        default:
-            mainContentDiv.innerHTML = '<p>Content not found.</p>';
+        case 'dashboard': renderDoctorDashboard(); break;
+        case 'patients': renderPatientsList(); break;
+        case 'prescribe': renderPrescribeForm(); break;
+        case 'appointments': renderAppointments(); break;
+        default: mainContentDiv.innerHTML = '<p>Content not found.</p>';
     }
 }
 
@@ -498,20 +459,24 @@ function renderPatientsList() {
 
 function renderPrescribeForm() {
     const patients = users.filter(u => u.role === 'patient');
-    mainContentDiv.innerHTML = `
+    const formHtml = `
         <h1>Write Prescription</h1>
-        <div class="card">
-            <select id="patient-select">
-                <option value="">Select Patient</option>
-                ${patients.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}
-            </select>
-            <input type="text" id="medicine" placeholder="Medicine Name">
-            <input type="text" id="dosage" placeholder="Dosage">
-            <textarea id="instructions" placeholder="Instructions"></textarea>
-            <button id="submit-prescription">Submit</button>
+        <div class="prescribe-form">
+            <div class="prescribe-card">
+                <select id="patient-select">
+                    <option value="">Select Patient</option>
+                    ${patients.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}
+                </select>
+                <input type="text" id="medicine" placeholder="Medicine Name">
+                <input type="text" id="dosage" placeholder="Dosage">
+                <textarea id="instructions" placeholder="Instructions"></textarea>
+                <button id="submit-prescription">Submit Prescription</button>
+            </div>
+            <div id="prescribe-result"></div>
         </div>
-        <div id="prescribe-result"></div>
     `;
+    mainContentDiv.innerHTML = formHtml;
+
     document.getElementById('submit-prescription').addEventListener('click', () => {
         const patientId = parseInt(document.getElementById('patient-select').value);
         const medicine = document.getElementById('medicine').value;
@@ -535,7 +500,7 @@ function renderPrescribeForm() {
             doctorName: currentUser.name
         });
         saveToLocalStorage();
-        document.getElementById('prescribe-result').innerHTML = '<p style="color:green">Prescription added successfully!</p>';
+        document.getElementById('prescribe-result').innerHTML = '<p style="color:green">✅ Prescription added successfully!</p>';
         addRecentActivity(`Prescribed ${medicine} to ${patient.name}`);
         setTimeout(() => loadTab('dashboard'), 1500);
     });
@@ -548,17 +513,10 @@ function renderAppointments() {
 // ---------- Pharmacist Views ----------
 function loadPharmacistTab(tabId) {
     switch(tabId) {
-        case 'dashboard':
-            renderPharmacistDashboard();
-            break;
-        case 'pending-prescriptions':
-            renderPendingPrescriptions();
-            break;
-        case 'dispensed':
-            renderDispensedHistory();
-            break;
-        default:
-            mainContentDiv.innerHTML = '<p>Content not found.</p>';
+        case 'dashboard': renderPharmacistDashboard(); break;
+        case 'pending-prescriptions': renderPendingPrescriptions(); break;
+        case 'dispensed': renderDispensedHistory(); break;
+        default: mainContentDiv.innerHTML = '<p>Content not found.</p>';
     }
 }
 
@@ -634,17 +592,10 @@ function renderDispensedHistory() {
 // ---------- Admin Views ----------
 function loadAdminTab(tabId) {
     switch(tabId) {
-        case 'dashboard':
-            renderAdminDashboard();
-            break;
-        case 'users':
-            renderUserManagement();
-            break;
-        case 'system-logs':
-            renderSystemLogs();
-            break;
-        default:
-            mainContentDiv.innerHTML = '<p>Content not found.</p>';
+        case 'dashboard': renderAdminDashboard(); break;
+        case 'users': renderUserManagement(); break;
+        case 'system-logs': renderSystemLogs(); break;
+        default: mainContentDiv.innerHTML = '<p>Content not found.</p>';
     }
 }
 
@@ -686,7 +637,6 @@ function renderUserManagement() {
                     return;
                 }
                 users = users.filter(u => u.id !== id);
-                // Also delete related prescriptions etc. (optional)
                 saveToLocalStorage();
                 refreshUsersList();
                 addRecentActivity(`Deleted user ${id}`);
@@ -717,19 +667,24 @@ function renderSystemLogs() {
     mainContentDiv.innerHTML = `<h1>System Logs</h1><div class="list-container"><p>Logs would appear here.</p></div>`;
 }
 
-// ---------- Authentication ----------
-function login(email, password) {
+// ---------- Authentication (Role-based) ----------
+function login(email, password, selectedRole) {
     const user = users.find(u => u.email === email && u.password === password);
-    if (user) {
-        currentUser = user;
-        authContainer.style.display = 'none';
-        app.style.display = 'flex';
-        renderSidebar();
-        loadTab('dashboard');
-        addRecentActivity('Logged in');
-    } else {
-        alert('Invalid credentials');
+    if (!user) {
+        alert('Invalid email or password');
+        return false;
     }
+    if (user.role !== selectedRole) {
+        alert(`You are registered as a ${user.role}. Please select the correct role.`);
+        return false;
+    }
+    currentUser = user;
+    authContainer.style.display = 'none';
+    app.style.display = 'flex';
+    renderSidebar();
+    loadTab('dashboard');
+    addRecentActivity('Logged in');
+    return true;
 }
 
 function logout() {
@@ -738,14 +693,20 @@ function logout() {
     authContainer.style.display = 'flex';
 }
 
-// Event listeners for auth
+// Login form event listener
 loginForm.addEventListener('submit', (e) => {
     e.preventDefault();
     const email = document.getElementById('login-email').value;
     const password = document.getElementById('login-password').value;
-    login(email, password);
+    const selectedRole = document.getElementById('login-role').value;
+    if (!selectedRole) {
+        alert('Please select your role');
+        return;
+    }
+    login(email, password, selectedRole);
 });
 
+// Register form
 registerForm.addEventListener('submit', (e) => {
     e.preventDefault();
     const name = document.getElementById('reg-name').value;
@@ -784,36 +745,3 @@ showLoginLink.addEventListener('click', (e) => {
 function initMap() {
     // Will be called when map tab is loaded if API is ready
 }
-// Updated login function with role check
-function login(email, password, selectedRole) {
-    const user = users.find(u => u.email === email && u.password === password);
-    if (!user) {
-        alert('Invalid email or password');
-        return false;
-    }
-    if (user.role !== selectedRole) {
-        alert(`You are registered as a ${user.role}. Please select the correct role.`);
-        return false;
-    }
-    currentUser = user;
-    authContainer.style.display = 'none';
-    app.style.display = 'flex';
-    renderSidebar();
-    loadTab('dashboard');
-    addRecentActivity('Logged in');
-    return true;
-}
-
-// Login form submit event listener
-loginForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const email = document.getElementById('login-email').value;
-    const password = document.getElementById('login-password').value;
-    const selectedRole = document.getElementById('login-role').value;
-    if (!selectedRole) {
-        alert('Please select your role');
-        return;
-    }
-    login(email, password, selectedRole);
-});
-
