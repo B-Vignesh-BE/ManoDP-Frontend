@@ -5,10 +5,21 @@ let users = [
     { id: 3, name: "Pharma One", email: "pharma@example.com", password: "phar123", role: "pharmacist" },
     { id: 4, name: "Admin User", email: "admin@example.com", password: "admin123", role: "admin" }
 ];
+
+// Updated prescription structure
 let prescriptions = [
-    { id: 1, patientId: 2, patientName: "John Doe", medicine: "Paracetamol 500mg", dosage: "1 tablet every 6h", instructions: "Take after food", status: "pending", doctorId: 1, doctorName: "Dr. Smith" },
-    { id: 2, patientId: 2, patientName: "John Doe", medicine: "Amoxicillin 250mg", dosage: "1 capsule twice daily", instructions: "Complete course", status: "dispensed", doctorId: 1, doctorName: "Dr. Smith" }
+    { id: 1, patientId: 2, patientName: "John Doe", doctorId: 1, doctorName: "Dr. Smith",
+      medicineName: "Paracetamol", strength: "500mg", dosageForm: "tablet",
+      frequency: "every 6 hours", duration: "5 days", quantity: "20 tablets",
+      refills: "0", instructions: "Take after food", status: "pending",
+      prescribedDate: "2025-03-20" },
+    { id: 2, patientId: 2, patientName: "John Doe", doctorId: 1, doctorName: "Dr. Smith",
+      medicineName: "Amoxicillin", strength: "250mg", dosageForm: "capsule",
+      frequency: "twice daily", duration: "7 days", quantity: "14 capsules",
+      refills: "0", instructions: "Complete the course", status: "dispensed",
+      prescribedDate: "2025-03-18" }
 ];
+
 let healthRecords = [
     { id: 1, patientId: 2, title: "Blood Test", date: "2025-01-15", details: "Normal results" }
 ];
@@ -52,7 +63,28 @@ function loadFromLocalStorage() {
     const storedReminders = localStorage.getItem('reminders');
     if (storedReminders) reminders = JSON.parse(storedReminders);
 }
+
 loadFromLocalStorage();
+
+// Migration for old prescriptions (if they lack new fields)
+prescriptions = prescriptions.map(p => ({
+    id: p.id,
+    patientId: p.patientId,
+    patientName: p.patientName,
+    doctorId: p.doctorId,
+    doctorName: p.doctorName,
+    medicineName: p.medicine || p.medicineName || "Unknown",
+    strength: p.strength || "",
+    dosageForm: p.dosageForm || "",
+    frequency: p.frequency || "",
+    duration: p.duration || "",
+    quantity: p.quantity || "",
+    refills: p.refills || "0",
+    instructions: p.instructions || "",
+    status: p.status,
+    prescribedDate: p.prescribedDate || new Date().toISOString().slice(0,10)
+}));
+saveToLocalStorage();
 
 // ---------- UI Rendering Based on Role ----------
 function renderSidebar() {
@@ -228,10 +260,14 @@ function renderPatientPrescriptions() {
             html += `
                 <div class="list-item">
                     <div>
-                        <strong>${p.medicine}</strong><br>
-                        Dosage: ${p.dosage}<br>
-                        Instructions: ${p.instructions}<br>
+                        <strong>${p.medicineName} ${p.strength}</strong> (${p.dosageForm})<br>
+                        <strong>Dosage:</strong> ${p.frequency}<br>
+                        <strong>Duration:</strong> ${p.duration}<br>
+                        <strong>Quantity:</strong> ${p.quantity}<br>
+                        <strong>Refills:</strong> ${p.refills}<br>
+                        <strong>Instructions:</strong> ${p.instructions || 'None'}<br>
                         Prescribed by: ${p.doctorName}<br>
+                        Date: ${p.prescribedDate}<br>
                         Status: <span class="status-${p.status}">${p.status}</span>
                     </div>
                 </div>
@@ -243,7 +279,7 @@ function renderPatientPrescriptions() {
 }
 
 function renderDrugInteractions() {
-    const myMeds = prescriptions.filter(p => p.patientId === currentUser.id).map(p => p.medicine);
+    const myMeds = prescriptions.filter(p => p.patientId === currentUser.id).map(p => p.medicineName);
     let html = `<h1>Drug Interaction Checker</h1><p>Select medicines to check for harmful interactions:</p><div id="interaction-medicines-list" class="checkbox-group"></div><button id="check-interaction-btn">Check Interactions</button><div id="interaction-result" class="result-box"></div>`;
     mainContentDiv.innerHTML = html;
     const container = document.getElementById('interaction-medicines-list');
@@ -257,7 +293,7 @@ function renderDrugInteractions() {
             resultDiv.innerHTML = '<p>Select at least two medicines.</p>';
             return;
         }
-        const hasInteraction = selected.includes('Amoxicillin 250mg') && selected.includes('Paracetamol 500mg');
+        const hasInteraction = selected.includes('Amoxicillin') && selected.includes('Paracetamol');
         resultDiv.innerHTML = hasInteraction ? '<p><strong>Warning:</strong> Potential interaction detected. Consult your doctor.</p>' : '<p>No known interactions.</p>';
         addRecentActivity('Checked drug interactions');
     });
@@ -446,7 +482,7 @@ function renderPatientsList() {
             const patientPrescriptions = prescriptions.filter(p => p.patientId === patientId);
             let modalHtml = `<div class="modal" id="patient-prescriptions-modal"><div class="modal-content"><h3>Prescriptions</h3><ul>`;
             patientPrescriptions.forEach(p => {
-                modalHtml += `<li>${p.medicine} - ${p.dosage} (${p.status})</li>`;
+                modalHtml += `<li>${p.medicineName} ${p.strength} - ${p.frequency} (${p.status})</li>`;
             });
             modalHtml += `</ul><button id="close-modal">Close</button></div></div>`;
             document.body.insertAdjacentHTML('beforeend', modalHtml);
@@ -462,14 +498,23 @@ function renderPrescribeForm() {
     const formHtml = `
         <h1>Write Prescription</h1>
         <div class="prescribe-form">
-            <div class="prescribe-card">
+            <div class="prescribe-card" style="max-width: 800px;">
                 <select id="patient-select">
                     <option value="">Select Patient</option>
                     ${patients.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}
                 </select>
-                <input type="text" id="medicine" placeholder="Medicine Name">
-                <input type="text" id="dosage" placeholder="Dosage">
-                <textarea id="instructions" placeholder="Instructions"></textarea>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <input type="text" id="medicine-name" placeholder="Medicine Name *" required>
+                    <input type="text" id="strength" placeholder="Strength (e.g., 500mg)" required>
+                    <input type="text" id="dosage-form" placeholder="Dosage Form (tablet/capsule/syrup)" required>
+                    <input type="text" id="frequency" placeholder="Frequency (e.g., twice daily)" required>
+                    <input type="text" id="duration" placeholder="Duration (e.g., 7 days)" required>
+                    <input type="text" id="quantity" placeholder="Quantity (e.g., 14 tablets)" required>
+                    <input type="text" id="refills" placeholder="Refills (e.g., 0, 1, 2)" value="0">
+                </div>
+
+                <textarea id="instructions" placeholder="Additional Instructions (optional)" rows="3"></textarea>
                 <button id="submit-prescription">Submit Prescription</button>
             </div>
             <div id="prescribe-result"></div>
@@ -479,29 +524,45 @@ function renderPrescribeForm() {
 
     document.getElementById('submit-prescription').addEventListener('click', () => {
         const patientId = parseInt(document.getElementById('patient-select').value);
-        const medicine = document.getElementById('medicine').value;
-        const dosage = document.getElementById('dosage').value;
-        const instructions = document.getElementById('instructions').value;
-        if (!patientId || !medicine || !dosage) {
-            document.getElementById('prescribe-result').innerHTML = '<p style="color:red">Please fill all fields.</p>';
+        const medicineName = document.getElementById('medicine-name').value.trim();
+        const strength = document.getElementById('strength').value.trim();
+        const dosageForm = document.getElementById('dosage-form').value.trim();
+        const frequency = document.getElementById('frequency').value.trim();
+        const duration = document.getElementById('duration').value.trim();
+        const quantity = document.getElementById('quantity').value.trim();
+        const refills = document.getElementById('refills').value.trim();
+        const instructions = document.getElementById('instructions').value.trim();
+
+        if (!patientId || !medicineName || !strength || !dosageForm || !frequency || !duration || !quantity) {
+            document.getElementById('prescribe-result').innerHTML = '<p style="color:red">Please fill all required fields.</p>';
             return;
         }
+
         const patient = users.find(u => u.id === patientId);
         const newId = prescriptions.length ? Math.max(...prescriptions.map(p => p.id)) + 1 : 1;
+        const today = new Date().toISOString().slice(0,10);
+
         prescriptions.push({
             id: newId,
             patientId,
             patientName: patient.name,
-            medicine,
-            dosage,
+            doctorId: currentUser.id,
+            doctorName: currentUser.name,
+            medicineName,
+            strength,
+            dosageForm,
+            frequency,
+            duration,
+            quantity,
+            refills: refills || "0",
             instructions,
             status: 'pending',
-            doctorId: currentUser.id,
-            doctorName: currentUser.name
+            prescribedDate: today
         });
+
         saveToLocalStorage();
         document.getElementById('prescribe-result').innerHTML = '<p style="color:green">✅ Prescription added successfully!</p>';
-        addRecentActivity(`Prescribed ${medicine} to ${patient.name}`);
+        addRecentActivity(`Prescribed ${medicineName} ${strength} to ${patient.name}`);
         setTimeout(() => loadTab('dashboard'), 1500);
     });
 }
@@ -541,10 +602,15 @@ function renderPendingPrescriptions() {
             html += `
                 <div class="list-item">
                     <div>
-                        <strong>${p.medicine}</strong> - ${p.dosage}<br>
-                        Patient: ${p.patientName}<br>
-                        Prescribed by: ${p.doctorName}<br>
-                        Instructions: ${p.instructions}
+                        <strong>${p.medicineName} ${p.strength}</strong> (${p.dosageForm})<br>
+                        <strong>Patient:</strong> ${p.patientName}<br>
+                        <strong>Prescribed by:</strong> ${p.doctorName}<br>
+                        <strong>Dosage:</strong> ${p.frequency}<br>
+                        <strong>Duration:</strong> ${p.duration}<br>
+                        <strong>Quantity:</strong> ${p.quantity}<br>
+                        <strong>Refills:</strong> ${p.refills}<br>
+                        <strong>Instructions:</strong> ${p.instructions || 'None'}<br>
+                        <strong>Date:</strong> ${p.prescribedDate}
                     </div>
                     <button class="dispense-prescription" data-id="${p.id}">Dispense</button>
                 </div>
@@ -553,6 +619,7 @@ function renderPendingPrescriptions() {
     }
     html += `</div>`;
     mainContentDiv.innerHTML = html;
+
     document.querySelectorAll('.dispense-prescription').forEach(btn => {
         btn.addEventListener('click', (e) => {
             const id = parseInt(e.target.getAttribute('data-id'));
@@ -561,7 +628,7 @@ function renderPendingPrescriptions() {
                 prescription.status = 'dispensed';
                 saveToLocalStorage();
                 renderPendingPrescriptions();
-                addRecentActivity(`Dispensed ${prescription.medicine} for ${prescription.patientName}`);
+                addRecentActivity(`Dispensed ${prescription.medicineName} for ${prescription.patientName}`);
             }
         });
     });
@@ -576,10 +643,15 @@ function renderDispensedHistory() {
             html += `
                 <div class="list-item">
                     <div>
-                        <strong>${p.medicine}</strong> - ${p.dosage}<br>
-                        Patient: ${p.patientName}<br>
-                        Prescribed by: ${p.doctorName}<br>
-                        Dispensed on: ${new Date().toLocaleDateString()}
+                        <strong>${p.medicineName} ${p.strength}</strong> (${p.dosageForm})<br>
+                        <strong>Patient:</strong> ${p.patientName}<br>
+                        <strong>Prescribed by:</strong> ${p.doctorName}<br>
+                        <strong>Dosage:</strong> ${p.frequency}<br>
+                        <strong>Duration:</strong> ${p.duration}<br>
+                        <strong>Quantity:</strong> ${p.quantity}<br>
+                        <strong>Refills:</strong> ${p.refills}<br>
+                        <strong>Instructions:</strong> ${p.instructions || 'None'}<br>
+                        <strong>Dispensed on:</strong> ${new Date().toLocaleDateString()}
                     </div>
                 </div>
             `;
@@ -745,3 +817,137 @@ showLoginLink.addEventListener('click', (e) => {
 function initMap() {
     // Will be called when map tab is loaded if API is ready
 }
+
+// ---------- Home Page Interactions ----------
+const homePage = document.getElementById('home-page');
+const authContainerElem = document.getElementById('auth-container');
+const backToHomeLinks = document.querySelectorAll('#back-to-home, #back-to-home-reg');
+
+// Helper to show home page and hide auth/app
+function showHomePage() {
+    homePage.style.display = 'block';
+    authContainerElem.style.display = 'none';
+    app.style.display = 'none';
+    currentUser = null; // ensure logged out
+}
+
+// Helper to show auth container (and optionally switch to login or register)
+function showAuth(showRegister = false) {
+    homePage.style.display = 'none';
+    authContainerElem.style.display = 'flex';
+    app.style.display = 'none';
+    if (showRegister) {
+        // Trigger register view
+        document.querySelector('.auth-box').style.display = 'none';
+        registerBox.style.display = 'block';
+    } else {
+        document.querySelector('.auth-box').style.display = 'block';
+        registerBox.style.display = 'none';
+    }
+}
+
+// Home page buttons
+document.getElementById('home-get-started').addEventListener('click', () => showAuth(false));
+document.getElementById('home-login').addEventListener('click', () => showAuth(false));
+document.getElementById('home-register').addEventListener('click', () => showAuth(true));
+
+// Back to home links inside auth container
+backToHomeLinks.forEach(link => {
+    link.addEventListener('click', (e) => {
+        e.preventDefault();
+        showHomePage();
+    });
+});
+
+// Override logout to return to home page
+const originalLogout = logout;
+logout = function() {
+    originalLogout();
+    showHomePage();
+};
+
+// If user is already logged in (e.g., from localStorage) but we want home page first,
+// we need to ensure home page is shown initially and app hidden.
+// The existing script sets app hidden and auth visible by default. Let's override.
+// After page load, we want home page visible.
+window.addEventListener('DOMContentLoaded', () => {
+    // Initially hide auth and app, show home
+    homePage.style.display = 'block';
+    authContainerElem.style.display = 'none';
+    app.style.display = 'none';
+    // Clear any stale currentUser from previous session if you want fresh start
+    // currentUser = null; // optional
+});
+
+// Particle background
+const canvas = document.getElementById('particle-canvas');
+const ctx = canvas.getContext('2d');
+let particles = [];
+
+function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+
+function createParticles() {
+    particles = [];
+    const particleCount = 80;
+    for (let i = 0; i < particleCount; i++) {
+        particles.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            radius: Math.random() * 2 + 1,
+            speedX: (Math.random() - 0.5) * 0.5,
+            speedY: (Math.random() - 0.5) * 0.5,
+            color: `rgba(0, 255, 255, ${Math.random() * 0.3 + 0.1})`
+        });
+    }
+}
+
+function drawParticles() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    particles.forEach(p => {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+        p.x += p.speedX;
+        p.y += p.speedY;
+        if (p.x < 0) p.x = canvas.width;
+        if (p.x > canvas.width) p.x = 0;
+        if (p.y < 0) p.y = canvas.height;
+        if (p.y > canvas.height) p.y = 0;
+    });
+    requestAnimationFrame(drawParticles);
+}
+
+window.addEventListener('resize', () => {
+    resizeCanvas();
+    createParticles();
+});
+resizeCanvas();
+createParticles();
+drawParticles();
+
+function showHomePage() {
+    homePage.style.opacity = 0;
+    setTimeout(() => {
+        homePage.style.display = 'block';
+        authContainerElem.style.display = 'none';
+        app.style.display = 'none';
+        setTimeout(() => homePage.style.opacity = 1, 20);
+    }, 150);
+}
+// similarly for other transitions
+document.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', function(e) {
+        const x = e.clientX - e.target.offsetLeft;
+        const y = e.clientY - e.target.offsetTop;
+        const ripple = document.createElement('span');
+        ripple.className = 'ripple';
+        ripple.style.left = `${x}px`;
+        ripple.style.top = `${y}px`;
+        this.appendChild(ripple);
+        setTimeout(() => ripple.remove(), 600);
+    });
+});
